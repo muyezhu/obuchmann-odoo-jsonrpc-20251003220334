@@ -4,6 +4,7 @@
 namespace Obuchmann\OdooJsonRpc\Odoo\Mapping;
 
 
+use Obuchmann\OdooJsonRpc\Attributes\BelongsTo;
 use Obuchmann\OdooJsonRpc\Attributes\Field;
 use Obuchmann\OdooJsonRpc\Attributes\HasMany;
 use Obuchmann\OdooJsonRpc\Attributes\Key;
@@ -23,8 +24,16 @@ trait HasFields
 
         foreach ($properties as $property) {
             $attributes = $property->getAttributes(Field::class);
+            $hasManyAttributes = $property->getAttributes(HasMany::class);
+            $belongsToAttributes = $property->getAttributes(BelongsTo::class);
 
             foreach ($attributes as $attribute) {
+                $fieldNames[] = $attribute->newInstance()->name ?? $property->name;
+            }
+            foreach ($hasManyAttributes as $attribute) {
+                $fieldNames[] = $attribute->newInstance()->name ?? $property->name;
+            }
+            foreach ($belongsToAttributes as $attribute) {
                 $fieldNames[] = $attribute->newInstance()->name ?? $property->name;
             }
         }
@@ -45,6 +54,8 @@ trait HasFields
             $isKey = !empty($property->getAttributes(Key::class));
             $isKeyName = !empty($property->getAttributes(KeyName::class));
             $attributes = $property->getAttributes(Field::class);
+            $hasManyAttributes = $property->getAttributes(HasMany::class);
+            $belongsToAttributes = $property->getAttributes(BelongsTo::class);
 
             foreach ($attributes as $attribute) {
                 $field = $attribute->newInstance()->name ?? $property->name;
@@ -58,7 +69,25 @@ trait HasFields
                     }
                     $instance->{$property->name} = $castsExists ? CastHandler::cast($property, $value) : $value;
                 }
+            }
 
+            foreach ($hasManyAttributes as $attribute) {
+                $field = $attribute->newInstance()->name ?? $property->name;
+                if (isset($response->{$field}) && is_array($response->{$field})) {
+                    /** @var OdooModel $className */
+                    $className = $attribute->newInstance()->class;
+                    $instance->{$property->name} = $className::read($response->{$field});
+                }
+            }
+
+            foreach ($belongsToAttributes as $attribute) {
+                $field = $attribute->newInstance()->name ?? $property->name;
+
+                if (isset($response->{$field}) && is_array($response->{$field})) {
+                    /** @var OdooModel $className */
+                    $className = $attribute->newInstance()->class;
+                    $instance->{$property->name} = $className::find($response->{$field}[0]);
+                }
             }
         }
 
