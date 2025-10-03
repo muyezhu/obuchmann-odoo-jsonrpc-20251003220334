@@ -172,6 +172,32 @@ class ModelTest extends TestCase
         $this->assertNotNull($order->id);
     }
 
+    public function testHasManyHydratesRelatedModels()
+    {
+        $order = PurchaseOrder::query()->first();
+
+        $this->assertNotNull($order);
+        $this->assertIsArray($order->lines);
+        if (!empty($order->lines)) {
+            $this->assertInstanceOf(PurchaseOrderLine::class, $order->lines[0]);
+        }
+    }
+
+    public function testBelongsToHydratesRelatedModel()
+    {
+        $order = PurchaseOrder::query()->first();
+
+        $this->assertNotNull($order);
+        $this->assertNotNull($order->partner);
+        $this->assertInstanceOf(Partner::class, $order->partner);
+
+        if (!empty($order->lines)) {
+            $this->assertInstanceOf(PurchaseOrderLine::class, $order->lines[0]);
+            $line = $order->lines[0];
+            $this->assertInstanceOf(Product::class, $line->product);
+        }
+    }
+
 
     public function testCast()
     {

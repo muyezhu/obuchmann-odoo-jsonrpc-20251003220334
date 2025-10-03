@@ -11,7 +11,7 @@ class HasMany
 
     public function __construct(
         public string $class,
-        public string $name
+        public ?string $name = null
     )
     {
     }

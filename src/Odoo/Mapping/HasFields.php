@@ -4,6 +4,7 @@
 namespace Obuchmann\OdooJsonRpc\Odoo\Mapping;
 
 
+use Obuchmann\OdooJsonRpc\Attributes\BelongsTo;
 use Obuchmann\OdooJsonRpc\Attributes\Field;
 use Obuchmann\OdooJsonRpc\Attributes\HasMany;
 use Obuchmann\OdooJsonRpc\Attributes\Key;
@@ -25,6 +26,16 @@ trait HasFields
             $attributes = $property->getAttributes(Field::class);
 
             foreach ($attributes as $attribute) {
+                $fieldNames[] = $attribute->newInstance()->name ?? $property->name;
+            }
+
+            $hasManyRelations = $property->getAttributes(HasMany::class);
+            foreach ($hasManyRelations as $attribute) {
+                $fieldNames[] = $attribute->newInstance()->name ?? $property->name;
+            }
+
+            $belongsToRelations = $property->getAttributes(BelongsTo::class);
+            foreach ($belongsToRelations as $attribute) {
                 $fieldNames[] = $attribute->newInstance()->name ?? $property->name;
             }
         }
@@ -59,6 +70,43 @@ trait HasFields
                     $instance->{$property->name} = $castsExists ? CastHandler::cast($property, $value) : $value;
                 }
 
+            }
+
+            $hasManyRelations = $property->getAttributes(HasMany::class);
+            foreach ($hasManyRelations as $attribute) {
+                $relation = $attribute->newInstance();
+                $field = $relation->name ?? $property->name;
+
+                $ids = $response->{$field} ?? [];
+                if (!is_array($ids) || empty($ids)) {
+                    $instance->{$property->name} = [];
+                    continue;
+                }
+
+                $relatedClass = $relation->class;
+                $instance->{$property->name} = $relatedClass::read($ids);
+            }
+
+            $belongsToRelations = $property->getAttributes(BelongsTo::class);
+            foreach ($belongsToRelations as $attribute) {
+                $relation = $attribute->newInstance();
+                $field = $relation->name ?? $property->name;
+
+                $value = $response->{$field} ?? null;
+                $id = null;
+                if (is_array($value)) {
+                    $id = $value[0] ?? null;
+                } elseif (is_int($value)) {
+                    $id = $value;
+                }
+
+                if (null === $id) {
+                    $instance->{$property->name} = null;
+                    continue;
+                }
+
+                $relatedClass = $relation->class;
+                $instance->{$property->name} = $relatedClass::find($id);
             }
         }
 
